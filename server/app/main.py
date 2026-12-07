@@ -12,6 +12,9 @@ from app.routers import auth, roles, users, cars, hosts
 from app.utils.auth_deps import get_current_user, get_current_admin
 from app.utils.request_limit import RequestLimitMiddleware
 from app.database import MAX_CONNECTIONS
+from app.logs import RequestLogMiddleware, setup_logging
+
+setup_logging()
 
 # Create FastAPI application with environment-based configuration
 app = FastAPI(
@@ -74,6 +77,10 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+# Added last so it wraps everything else: its timing includes any wait for a
+# request slot, and it sees unhandled errors before Starlette turns them into 500s.
+app.add_middleware(RequestLogMiddleware)
 
 # Include authentication router
 app.include_router(

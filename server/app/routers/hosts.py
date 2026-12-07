@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
@@ -10,6 +12,7 @@ from app.utils.auth_deps import get_current_user
 from app.utils.host_deps import require_membership
 
 router = APIRouter()
+log = logging.getLogger("carvault.hosts")
 
 
 @router.get("/mine", response_model=list[MyHostAccount])
@@ -40,6 +43,7 @@ def create_car(
     db.add(car)
     db.commit()
     db.refresh(car)
+    log.info("car created car=%s host=%s", car.id, car.host_id)
     return CarResponse.model_validate(car)
 
 

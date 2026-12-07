@@ -20,6 +20,9 @@ engine = create_engine(
     pool_size=POOL_SIZE,
     max_overflow=MAX_OVERFLOW,
     pool_pre_ping=True,
+    # Keep the values out of database error messages: they end up in logged
+    # tracebacks, and an insert's values include emails, phones and hashes.
+    hide_parameters=True,
 )
 
 # Create session factory

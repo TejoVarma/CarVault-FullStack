@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 from datetime import datetime
@@ -6,6 +8,7 @@ import os
 from dotenv import load_dotenv
 from app.database import get_db
 from app.models.user import User
+from app.logs import mask_email, set_user
 from app.services.hosts import create_host_account
 from app.schemas.auth import (
     UserRegister,
@@ -32,6 +35,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "
 
 # Create router instance
 router = APIRouter()
+log = logging.getLogger("carvault.auth")
 
 
 @router.post(
@@ -87,11 +91,16 @@ def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
 
     # Save to database
     db.add(new_user)
+    host = None
     if user_data.initial_role == "car_owner":
         db.flush()  # assigns new_user.id, which the membership needs
-        create_host_account(db, new_user, phone=user_data.phone)
+        host = create_host_account(db, new_user, phone=user_data.phone)
     db.commit()
     db.refresh(new_user)
+
+    log.info("user registered user=%s", new_user.id)
+    if host is not None:
+        log.info("host account created host=%s owner=%s", host.id, new_user.id)
 
     # Return user data (no sensitive information); model_validate picks up
     # is_customer/is_car_owner/business_name from the User model's properties
@@ -119,6 +128,7 @@ def login_user(credentials: UserLogin, response: Response, db: Session = Depends
     if not user or not PasswordHasher.verify_password(
         credentials.password, user.password_hash
     ):
+        log.warning("login failed email=%s", mask_email(credentials.email))
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -127,6 +137,7 @@ def login_user(credentials: UserLogin, response: Response, db: Session = Depends
 
     # Check if user is active
     if not user.is_active:
+        log.warning("login refused, account inactive user=%s", user.id)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user account"
         )
@@ -140,6 +151,8 @@ def login_user(credentials: UserLogin, response: Response, db: Session = Depends
     # Update last login time
     user.last_login = datetime.utcnow()
     db.commit()
+    set_user(user.id)
+    log.info("login ok user=%s", user.id)
 
     response.set_cookie(
         key=ACCESS_TOKEN_COOKIE_NAME,
@@ -249,6 +262,7 @@ def become_car_owner(
 
     db.commit()
     db.refresh(user)
+    log.info("host account created host=%s owner=%s", host.id, user.id)
 
     return {
         "message": "Successfully upgraded to car owner",
