@@ -148,7 +148,7 @@ def create_user_response(jwt_payload: dict, security_info: dict) -> dict:
     }
 
 
-async def get_current_user(
+def get_current_user(
     token: Optional[str] = Depends(extract_token_from_header),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -230,7 +230,7 @@ async def get_current_user(
         )
 
 
-async def get_current_customer(current_user: dict = Depends(get_current_user)) -> dict:
+def get_current_customer(current_user: dict = Depends(get_current_user)) -> dict:
     """
     Get current authenticated user, requiring the 'customer' role.
 
@@ -247,7 +247,7 @@ async def get_current_customer(current_user: dict = Depends(get_current_user)) -
     return current_user
 
 
-async def get_current_car_owner(current_user: dict = Depends(get_current_user)) -> dict:
+def get_current_car_owner(current_user: dict = Depends(get_current_user)) -> dict:
     """
     Get current authenticated user, requiring the 'car_owner' role.
 
@@ -275,7 +275,7 @@ async def get_current_car_owner(current_user: dict = Depends(get_current_user)) 
 get_current_admin = get_current_car_owner
 
 
-async def get_optional_user(
+def get_optional_user(
     token: Optional[str] = Depends(extract_token_from_header),
     db: Session = Depends(get_db),
 ) -> Optional[dict]:

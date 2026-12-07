@@ -8,8 +8,19 @@ SQLALCHEMY_DATABASE_URL = os.getenv(
     "postgresql://postgres:postgres123@localhost:5432/car_rental_db"
 )
 
-# Create database engine
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
+POOL_SIZE = 10
+MAX_OVERFLOW = 10
+MAX_CONNECTIONS = POOL_SIZE + MAX_OVERFLOW
+
+# pool_pre_ping checks a connection is still alive before handing it out;
+# hosted Postgres (Neon, Render) closes idle ones, which would otherwise
+# surface as a random 500 on the next request.
+engine = create_engine(
+    SQLALCHEMY_DATABASE_URL,
+    pool_size=POOL_SIZE,
+    max_overflow=MAX_OVERFLOW,
+    pool_pre_ping=True,
+)
 
 # Create session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
