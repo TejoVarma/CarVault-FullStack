@@ -142,11 +142,12 @@ def test_become_car_owner_twice_is_rejected(client, customer_headers):
 # changes reach tokens that were issued before them.
 
 def test_role_changes_apply_to_existing_tokens(client, customer_headers):
-    assert client.get("/cars/mine", headers=customer_headers).status_code == 403
+    assert client.get("/host-accounts/mine", headers=customer_headers).json() == []
 
     assert become_owner(client, customer_headers).status_code == 200
 
-    assert client.get("/cars/mine", headers=customer_headers).status_code == 200
+    host_id = client.get("/host-accounts/mine", headers=customer_headers).json()[0]["id"]
+    assert client.get(f"/host-accounts/{host_id}/cars", headers=customer_headers).status_code == 200
 
 
 def test_deactivated_user_is_locked_out(client, customer_headers):

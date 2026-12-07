@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import os
 import app.utils.cloudinary_config  # noqa: F401 (side-effecting import: configures cloudinary from env)
-from app.routers import auth, roles, users, cars
+from app.routers import auth, roles, users, cars, hosts
 from app.utils.auth_deps import get_current_user, get_current_admin
 
 # Create FastAPI application with environment-based configuration
@@ -103,6 +103,13 @@ app.include_router(
         401: {"description": "Unauthorized"},
         404: {"description": "User not found"},
     },
+)
+
+app.include_router(
+    hosts.router,
+    prefix="/host-accounts",
+    tags=["🏢 Host Accounts"],
+    responses={401: {"description": "Unauthorized"}, 404: {"description": "Host account not found"}},
 )
 
 # Include car inventory router

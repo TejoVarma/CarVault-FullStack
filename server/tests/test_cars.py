@@ -1,6 +1,6 @@
 import pytest
 
-from tests.helpers import CAR, create_car, run_sql
+from tests.helpers import CAR, create_car, my_host_id, run_sql
 
 UNKNOWN_ID = "00000000-0000-0000-0000-000000000000"
 
@@ -24,17 +24,19 @@ def test_unknown_car_is_404_with_its_message(client):
     assert response.json()["message"] == "Car not found"
 
 
-def test_customer_cannot_list_a_car(client, customer_headers):
-    response = client.post("/cars", json=CAR, headers=customer_headers)
+def test_someone_outside_the_host_cannot_list_a_car_for_it(client, customer_headers, owner_headers):
+    response = client.post(f"/host-accounts/{my_host_id(client, owner_headers)}/cars", json=CAR, headers=customer_headers)
 
-    assert response.status_code == 403
+    assert response.status_code == 404
 
 
 def test_owner_lists_a_car(client, owner_headers):
-    response = client.post("/cars", json={**CAR, "make": "  Maruti "}, headers=owner_headers)
+    host_id = my_host_id(client, owner_headers)
+    response = client.post(f"/host-accounts/{host_id}/cars", json={**CAR, "make": "  Maruti "}, headers=owner_headers)
 
     assert response.status_code == 201
     car = response.json()
+    assert car["host_id"] == host_id
     assert car["make"] == "Maruti"
     assert car["daily_rate"] == "1800.00"
     assert car["is_active"] is True
@@ -51,7 +53,7 @@ def test_owner_lists_a_car(client, owner_headers):
     ],
 )
 def test_create_rejects_invalid_cars(client, owner_headers, change, message):
-    response = client.post("/cars", json={**CAR, **change}, headers=owner_headers)
+    response = client.post(f"/host-accounts/{my_host_id(client, owner_headers)}/cars", json={**CAR, **change}, headers=owner_headers)
 
     assert response.status_code == 422
     assert message in response.json()["detail"][0]["msg"]
@@ -67,8 +69,8 @@ def test_anyone_can_view_an_active_car(client, car):
 def test_mine_lists_only_my_cars(client, car, owner_headers, other_owner_headers):
     other = create_car(client, other_owner_headers, model="Dzire")
 
-    mine = client.get("/cars/mine", headers=owner_headers).json()
-    theirs = client.get("/cars/mine", headers=other_owner_headers).json()
+    mine = client.get(f"/host-accounts/{my_host_id(client, owner_headers)}/cars", headers=owner_headers).json()
+    theirs = client.get(f"/host-accounts/{my_host_id(client, other_owner_headers)}/cars", headers=other_owner_headers).json()
 
     assert [c["id"] for c in mine] == [car["id"]]
     assert [c["id"] for c in theirs] == [other["id"]]
@@ -112,12 +114,13 @@ def test_update_needs_a_token(client, car):
     assert response.status_code == 401
 
 
-def test_another_owner_cannot_change_my_car(client, car, other_owner_headers):
+def test_another_host_cannot_change_my_car(client, car, other_owner_headers):
     patched = client.patch(f"/cars/{car['id']}", json={"daily_rate": "1.00"}, headers=other_owner_headers)
     deleted = client.delete(f"/cars/{car['id']}", headers=other_owner_headers)
 
-    assert patched.status_code == 403
-    assert deleted.status_code == 403
+    # 404, not 403: outsiders aren't told the car exists.
+    assert patched.status_code == 404
+    assert deleted.status_code == 404
     assert client.get(f"/cars/{car['id']}").json()["daily_rate"] == "1800.00"
 
 
@@ -126,7 +129,7 @@ def test_owner_deletes_their_car(client, car, owner_headers):
 
     assert response.status_code == 204
     assert client.get(f"/cars/{car['id']}").status_code == 404
-    assert client.get("/cars/mine", headers=owner_headers).json() == []
+    assert client.get(f"/host-accounts/{car['host_id']}/cars", headers=owner_headers).json() == []
 
 
 def test_inactive_cars_are_hidden_until_reactivated(client, car, owner_headers):
@@ -134,7 +137,7 @@ def test_inactive_cars_are_hidden_until_reactivated(client, car, owner_headers):
 
     assert client.get("/cars").json()["items"] == []
     assert client.get(f"/cars/{car['id']}").status_code == 404
-    assert len(client.get("/cars/mine", headers=owner_headers).json()) == 1
+    assert len(client.get(f"/host-accounts/{car['host_id']}/cars", headers=owner_headers).json()) == 1
 
     response = client.patch(f"/cars/{car['id']}", json={"is_active": True}, headers=owner_headers)
 
