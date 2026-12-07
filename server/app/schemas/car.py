@@ -105,6 +105,7 @@ class CarResponse(BaseModel):
 
     id: str
     owner_id: str
+    host_id: Optional[str]
     make: str
     model: str
     year: int
@@ -117,11 +118,12 @@ class CarResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    @field_validator("id", "owner_id", mode="before")
+    @field_validator("id", "owner_id", "host_id", mode="before")
     @classmethod
     def convert_uuid_to_str(cls, v):
         # Same UUID-to-str gotcha as UserResponse — see learning-notes/15.
-        return str(v)
+        # None stays None, or a missing host_id would come out as "None".
+        return None if v is None else str(v)
 
     model_config = ConfigDict(from_attributes=True)
 

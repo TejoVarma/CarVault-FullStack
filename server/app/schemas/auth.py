@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 from typing import Optional, List, Dict
 from datetime import datetime
 
@@ -10,7 +10,7 @@ class UserRegister(BaseModel):
     password: str
     first_name: str
     last_name: str
-    phone: Optional[str] = None
+    phone: Optional[str] = Field(None, max_length=20)
     initial_role: str = "customer"  # "customer" or "car_owner"
 
     @field_validator("initial_role")
@@ -93,9 +93,9 @@ class UserResponse(BaseModel):
 class BusinessProfileCreate(BaseModel):
     """Schema for becoming a car owner"""
 
-    business_name: str
+    business_name: str = Field(max_length=120)
     business_description: Optional[str] = None
-    business_phone: str
+    business_phone: str = Field(max_length=20)
     pickup_instructions: Optional[str] = None
 
     @field_validator("business_name")

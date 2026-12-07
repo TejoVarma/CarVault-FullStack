@@ -6,6 +6,7 @@ import os
 from dotenv import load_dotenv
 from app.database import get_db
 from app.models.user import User
+from app.services.hosts import create_host_account
 from app.schemas.auth import (
     UserRegister,
     UserLogin,
@@ -86,6 +87,9 @@ async def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
 
     # Save to database
     db.add(new_user)
+    if user_data.initial_role == "car_owner":
+        db.flush()  # assigns new_user.id, which the membership needs
+        create_host_account(db, new_user, phone=user_data.phone)
     db.commit()
     db.refresh(new_user)
 
@@ -210,7 +214,9 @@ async def become_car_owner(
     - **business_name**, **business_phone**: required
     - **business_description**, **pickup_instructions**: optional
     """
-    user = db.query(User).filter(User.id == current_user["id"]).first()
+    # Locking the row makes a double-submitted request wait for the first one,
+    # then see the role it added, instead of creating a second host account.
+    user = db.query(User).filter(User.id == current_user["id"]).with_for_update().first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
@@ -232,6 +238,14 @@ async def become_car_owner(
     }
     user.date_became_car_owner = datetime.utcnow()
     user.business_verified = False
+    host = create_host_account(
+        db,
+        user,
+        name=business_data.business_name,
+        phone=business_data.business_phone,
+        description=business_data.business_description,
+        pickup_instructions=business_data.pickup_instructions,
+    )
 
     db.commit()
     db.refresh(user)
@@ -239,6 +253,7 @@ async def become_car_owner(
     return {
         "message": "Successfully upgraded to car owner",
         "roles": user.roles,
+        "host_account": {"id": str(host.id), "name": host.name},
     }
 
 

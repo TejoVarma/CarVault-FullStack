@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Boolean, Column, String, Integer, Numeric, Text, DateTime, ForeignKey, Index
+from sqlalchemy import Boolean, Column, String, Integer, Numeric, Text, DateTime, ForeignKey, Index, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -15,7 +15,12 @@ CAR_CATEGORIES = ["sedan", "suv", "hatchback", "truck", "van", "convertible", "l
 class Car(Base):
     __tablename__ = "cars"
     # Backs the browse listing's newest-first keyset pagination (read backwards).
-    __table_args__ = (Index("ix_cars_created_at_id", "created_at", "id"),)
+    __table_args__ = (
+        Index("ix_cars_created_at_id", "created_at", "id"),
+        # Lets bookings reference (car_id, host_id) together, so a booking's host
+        # can never disagree with its car's host.
+        UniqueConstraint("id", "host_id", name="uq_cars_id_host_id"),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
 
@@ -23,6 +28,13 @@ class Car(Base):
     # stores the owning User's id — the actual link, enforced by Postgres
     # itself (an insert with a non-existent owner_id is rejected).
     owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+
+    # Replaces owner_id: cars belong to a host account. Nullable only until
+    # the contract migration (step 1.1b) makes it required and drops owner_id.
+    host_id = Column(
+        UUID(as_uuid=True), ForeignKey("host_accounts.id", name="fk_cars_host_id"), nullable=True, index=True
+    )
+    host = relationship("HostAccount")
 
     # `relationship()` is a SQLAlchemy-only convenience, not a database
     # column — it lets Python code do `car.owner` to get the actual User

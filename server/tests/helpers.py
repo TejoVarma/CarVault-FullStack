@@ -45,8 +45,14 @@ def make_owner(client, email):
     return headers
 
 
+def my_host_id(client, headers):
+    response = client.get("/host-accounts/mine", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()[0]["id"]
+
+
 def create_car(client, headers, **changes):
-    response = client.post("/cars", json={**CAR, **changes}, headers=headers)
+    response = client.post(f"/host-accounts/{my_host_id(client, headers)}/cars", json={**CAR, **changes}, headers=headers)
     assert response.status_code == 201, response.text
     return response.json()
 
