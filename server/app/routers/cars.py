@@ -1,3 +1,4 @@
+import logging
 from typing import Optional
 from uuid import UUID
 from decimal import Decimal
@@ -12,6 +13,7 @@ from app.utils.host_deps import car_for_member
 from app.utils.pagination import decode_cursor, encode_cursor
 
 router = APIRouter()
+log = logging.getLogger("carvault.cars")
 
 
 @router.get("", response_model=CarPage, responses={422: {"description": "Invalid cursor or filter value"}})
@@ -83,6 +85,8 @@ def update_car(
 @router.delete("/{car_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_car(car: Car = Depends(car_for_member("owner")), db: Session = Depends(get_db)):
     """Delete a car. Only owners of the car's host account can."""
+    car_id, host_id = car.id, car.host_id
     db.delete(car)
     db.commit()
+    log.info("car deleted car=%s host=%s", car_id, host_id)
     return None

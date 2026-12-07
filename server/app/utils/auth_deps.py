@@ -26,6 +26,7 @@ from typing import Optional
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
+from app.logs import set_user
 from app.database import get_db
 from app.models.user import User
 from app.utils.security import JWTManager
@@ -215,6 +216,7 @@ def get_current_user(
             )
 
         # Return combined user information
+        set_user(user_id)
         return create_user_response(jwt_payload, security_info)
 
     except HTTPException:
