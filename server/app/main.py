@@ -10,6 +10,8 @@ import os
 import app.utils.cloudinary_config  # noqa: F401 (side-effecting import: configures cloudinary from env)
 from app.routers import auth, roles, users, cars, hosts
 from app.utils.auth_deps import get_current_user, get_current_admin
+from app.utils.request_limit import RequestLimitMiddleware
+from app.database import MAX_CONNECTIONS
 
 # Create FastAPI application with environment-based configuration
 app = FastAPI(
@@ -56,6 +58,8 @@ app = FastAPI(
         "email": "support@carrental.com",
     },
 )
+
+app.add_middleware(RequestLimitMiddleware, limit=MAX_CONNECTIONS)
 
 # CORS middleware for frontend integration
 app.add_middleware(
@@ -241,7 +245,7 @@ def health_check():
 
 
 @app.get("/profile", tags=["👤 User Management"])
-async def get_user_profile(current_user: dict = Depends(get_current_user)):
+def get_user_profile(current_user: dict = Depends(get_current_user)):
     """
     Get current user's profile information
 
@@ -267,7 +271,7 @@ async def get_user_profile(current_user: dict = Depends(get_current_user)):
 
 
 @app.get("/admin/dashboard", tags=["🔧 Admin Only"])
-async def admin_dashboard(current_admin: dict = Depends(get_current_admin)):
+def admin_dashboard(current_admin: dict = Depends(get_current_admin)):
     """
     Admin dashboard with system overview
 

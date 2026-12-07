@@ -37,7 +37,7 @@ router = APIRouter()
 @router.post(
     "/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED
 )
-async def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
+def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
     """
     Register a new user (customer or car owner)
 
@@ -99,7 +99,7 @@ async def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=LoginResponse)
-async def login_user(credentials: UserLogin, response: Response, db: Session = Depends(get_db)):
+def login_user(credentials: UserLogin, response: Response, db: Session = Depends(get_db)):
     """
     Authenticate user and return JWT token
 
@@ -161,7 +161,7 @@ async def login_user(credentials: UserLogin, response: Response, db: Session = D
 
 
 @router.post("/logout")
-async def logout_user(response: Response):
+def logout_user(response: Response):
     """
     Logout user: clears the auth cookie, and the client should also discard
     any token it's holding directly (e.g. from the response body at login).
@@ -179,7 +179,7 @@ async def logout_user(response: Response):
 
 
 @router.get("/verify-token")
-async def verify_token(token: Optional[str] = Depends(extract_token_from_header)):
+def verify_token(token: Optional[str] = Depends(extract_token_from_header)):
     """
     Verify if the caller's token is valid (for testing purposes)
 
@@ -203,7 +203,7 @@ async def verify_token(token: Optional[str] = Depends(extract_token_from_header)
 
 
 @router.post("/become-car-owner")
-async def become_car_owner(
+def become_car_owner(
     business_data: BusinessProfileCreate,
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -258,7 +258,7 @@ async def become_car_owner(
 
 
 @router.get("/me", response_model=UserResponse)
-async def get_current_user_info(
+def get_current_user_info(
     current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     """Get the current authenticated user's full profile, with role info."""
